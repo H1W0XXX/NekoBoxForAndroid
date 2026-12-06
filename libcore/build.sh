@@ -14,10 +14,6 @@ rm -rf $BUILD/android \
   $BUILD/javac-output \
   $BUILD/src
 
-if [ -z "${GOPATH:-}" ]; then
-  GOPATH=$(go env GOPATH)
-fi
-
 : "${LIBCORE_GOMOBILE_TARGET:=android}"
 
 if [ "$LIBCORE_GOMOBILE_TARGET" = "android/arm64" ]; then
@@ -43,8 +39,8 @@ echo ">> GOARM64: ${GOARM64:-default}"
 echo ">> CGO_CFLAGS: ${CGO_CFLAGS:-default}"
 echo ">> CGO_CXXFLAGS: ${CGO_CXXFLAGS:-default}"
 
-export GOBIND=gobind-matsuri
-"$GOPATH"/bin/gomobile-matsuri bind -v -target "$LIBCORE_GOMOBILE_TARGET" -androidapi 21 -cache "$(realpath $BUILD)" -trimpath -ldflags='-s -w' -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api' .
+export GOBIND="$(realpath "$BUILD/tools/gobind")"
+"$BUILD/tools/gomobile" bind -v -target "$LIBCORE_GOMOBILE_TARGET" -androidapi 21 -cache "$(realpath $BUILD)" -trimpath -ldflags='-s -w' -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api' .
 rm -r libcore-sources.jar
 
 proj=../app/libs

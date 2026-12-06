@@ -1,31 +1,24 @@
 #!/bin/bash
 
-chmod -R 777 .build 2>/dev/null
-rm -rf .build 2>/dev/null
+set -e
 
-if [ -z "$GOPATH" ]; then
-    GOPATH=$(go env GOPATH)
+if [ -d .build ]; then
+    chmod -R u+rwX .build
+    rm -rf .build
 fi
 
 source ../buildScript/lib/core/get_source_env.sh
 
-# Install gomobile and gobind from the selected fork revision.
-# Do not run `gomobile init` here because Matsuri's gomobile still forces
-# `gobind@latest`, which upgrades beyond the pinned Go toolchain in CI.
-if [ ! -f "$GOPATH/bin/gomobile-matsuri" ] || [ ! -f "$GOPATH/bin/gobind" ]; then
-    rm -rf gomobile
-    git clone https://github.com/MatsuriDayo/gomobile.git
-    pushd gomobile
-    git checkout "${GOMOBILE_REF:-origin/master}"
-    pushd cmd
-    pushd gomobile
-    go install -v
-    popd
-    pushd gobind
-    go install -v
-    popd
-    popd
-    rm -rf gomobile
-    cp -f "$GOPATH/bin/gomobile" "$GOPATH/bin/gomobile-matsuri"
-    cp -f "$GOPATH/bin/gobind" "$GOPATH/bin/gobind-matsuri"
-fi
+# Build the binding tools with the same Go and package loader as libcore.
+export GOTOOLCHAIN="$(go env GOVERSION)"
+tools_version="$(go list -m -f '{{.Version}}' golang.org/x/tools)"
+mkdir -p .build/tools
+tools_dir="$(realpath .build/tools)"
+git clone --quiet https://github.com/MatsuriDayo/gomobile.git "$tools_dir/src"
+cd "$tools_dir/src"
+git checkout --quiet "$GOMOBILE_REF"
+# Go 1.27 always uses types.Alias and rejects the fork's old override.
+go mod edit -dropgodebug=gotypesalias
+go get "golang.org/x/tools@$tools_version"
+go build -o "$tools_dir/gomobile" ./cmd/gomobile
+go build -o "$tools_dir/gobind" ./cmd/gobind
